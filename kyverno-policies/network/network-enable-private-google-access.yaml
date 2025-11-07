@@ -1,0 +1,27 @@
+apiVersion: kyverno.io/v1
+kind: ValidatingPolicy
+metadata:
+  name: network-enable-private-google-access
+  annotations:
+    policies.kyverno.io/title: Enable Private Google Access for Subnetworks
+    policies.kyverno.io/category: Network Security
+    policies.kyverno.io/severity: high
+    policies.kyverno.io/description: |
+      Ensures Private Google Access is enabled for all subnetworks in VPC networks.
+      Private Google Access allows instances without external IP addresses to reach
+      Google APIs and services, improving security as per CIS benchmarks.
+spec:
+  rules:
+  - name: check-private-google-access-enabled
+    match:
+      any:
+      - resources:
+          kinds:
+          - gcp/compute.googleapis.com/Subnetwork
+    validate:
+      cel:
+        expressions:
+        - expression: |
+            has(object.resource.data.privateIpGoogleAccess) &&
+            object.resource.data.privateIpGoogleAccess == true
+          message: "VPC subnetworks must have Private Google Access enabled to allow secure access to Google APIs"

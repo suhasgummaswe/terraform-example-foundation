@@ -1,0 +1,28 @@
+apiVersion: kyverno.io/v1
+kind: ValidatingPolicy
+metadata:
+  name: gke-dashboard-disable
+  annotations:
+    policies.kyverno.io/title: Ensure GKE Dashboard is Disabled
+    policies.kyverno.io/category: GKE Security
+    policies.kyverno.io/severity: high
+    policies.kyverno.io/description: |
+      Ensures the Kubernetes web UI/Dashboard is disabled on GKE clusters for security.
+      The dashboard can pose security risks if not properly secured and is recommended
+      to be disabled as per CIS benchmarks and GKE hardening guidelines.
+spec:
+  rules:
+  - name: check-dashboard-disabled
+    match:
+      any:
+      - resources:
+          kinds:
+          - gcp/container.googleapis.com/Cluster
+    validate:
+      cel:
+        expressions:
+        - expression: |
+            !has(object.resource.data.addonsConfig.kubernetesDashboard) ||
+            (has(object.resource.data.addonsConfig.kubernetesDashboard.disabled) &&
+             object.resource.data.addonsConfig.kubernetesDashboard.disabled == true)
+          message: "GKE Dashboard must be disabled for security reasons"

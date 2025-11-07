@@ -1,0 +1,35 @@
+apiVersion: kyverno.io/v1
+kind: ValidatingPolicy
+metadata:
+  name: firewall-restrict-rdp-world-open
+  annotations:
+    policies.kyverno.io/title: Restrict RDP Access from Internet
+    policies.kyverno.io/category: Network Security
+    policies.kyverno.io/severity: high
+    policies.kyverno.io/description: |
+      Prevents firewall rules that allow RDP (port 3389) access from the internet (0.0.0.0/0).
+      RDP access should be restricted to specific IP ranges for security as per CIS benchmarks.
+spec:
+  rules:
+  - name: deny-rdp-world-open
+    match:
+      any:
+      - resources:
+          kinds:
+          - gcp/compute.googleapis.com/Firewall
+    validate:
+      cel:
+        expressions:
+        - expression: |
+            !(object.resource.data.direction == 'INGRESS' &&
+              !has(object.resource.data.disabled) &&
+              has(object.resource.data.allowed) &&
+              object.resource.data.sourceRanges.exists(range, range == '0.0.0.0/0') &&
+              object.resource.data.allowed.exists(rule,
+                rule.IPProtocol == 'tcp' &&
+                ((!has(rule.ports) || rule.ports.size() == 0) ||
+                 rule.ports.exists(port, port == '3389' || port.matches('^3389-') || port.matches('-3389$') || 
+                   (port.matches('^[0-9]+-[0-9]+$') && 
+                    int(port.split('-')[0]) <= 3389 && int(port.split('-')[1]) >= 3389)))
+              ))
+          message: "Firewall rules must not allow RDP (port 3389) access from the internet (0.0.0.0/0)"

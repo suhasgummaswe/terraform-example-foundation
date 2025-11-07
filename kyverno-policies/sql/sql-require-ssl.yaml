@@ -1,0 +1,27 @@
+apiVersion: kyverno.io/v1
+kind: ValidatingPolicy
+metadata:
+  name: sql-require-ssl
+  annotations:
+    policies.kyverno.io/title: Require SSL for Cloud SQL Instances
+    policies.kyverno.io/category: SQL Security
+    policies.kyverno.io/severity: high
+    policies.kyverno.io/description: |
+      Ensures Cloud SQL instances have SSL/TLS encryption enabled for secure connections.
+      SSL encryption protects data in transit and is required for security compliance
+      as per CIS benchmarks.
+spec:
+  rules:
+  - name: check-ssl-required
+    match:
+      any:
+      - resources:
+          kinds:
+          - gcp/sqladmin.googleapis.com/Instance
+    validate:
+      cel:
+        expressions:
+        - expression: |
+            has(object.resource.data.settings.ipConfiguration.requireSsl) &&
+            object.resource.data.settings.ipConfiguration.requireSsl == true
+          message: "Cloud SQL instances must require SSL/TLS encryption for secure connections"

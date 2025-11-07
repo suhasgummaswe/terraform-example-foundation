@@ -1,0 +1,31 @@
+apiVersion: kyverno.io/v1
+kind: ValidatingPolicy
+metadata:
+  name: iam-deny-public
+  annotations:
+    policies.kyverno.io/title: Deny Public Access via IAM Bindings
+    policies.kyverno.io/category: IAM Security
+    policies.kyverno.io/severity: high
+    policies.kyverno.io/description: |
+      Prevents public users (allUsers and allAuthenticatedUsers) from having access 
+      to GCP resources via IAM policy bindings. This helps prevent accidental public 
+      exposure of resources.
+spec:
+  rules:
+  - name: check-no-public-iam-bindings
+    match:
+      any:
+      - resources:
+          kinds:
+          - gcp/*
+    validate:
+      cel:
+        expressions:
+        - expression: |
+            !has(object.iam_policy.bindings) ||
+            object.iam_policy.bindings.all(binding,
+              binding.members.all(member,
+                member != 'allUsers' && member != 'allAuthenticatedUsers'
+              )
+            )
+          message: "IAM policies must not grant access to public users (allUsers or allAuthenticatedUsers)"

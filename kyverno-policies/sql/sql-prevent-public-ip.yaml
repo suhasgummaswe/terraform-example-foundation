@@ -1,0 +1,27 @@
+apiVersion: kyverno.io/v1
+kind: ValidatingPolicy
+metadata:
+  name: sql-prevent-public-ip
+  annotations:
+    policies.kyverno.io/title: Prevent Public IP Assignment to Cloud SQL Instances
+    policies.kyverno.io/category: SQL Security
+    policies.kyverno.io/severity: high
+    policies.kyverno.io/description: |
+      Prevents Cloud SQL instances from being assigned a public IP address for security.
+      SQL instances should use private connectivity to reduce attack surface and improve
+      security as per CIS benchmarks.
+spec:
+  rules:
+  - name: check-no-public-ip
+    match:
+      any:
+      - resources:
+          kinds:
+          - gcp/sqladmin.googleapis.com/Instance
+    validate:
+      cel:
+        expressions:
+        - expression: |
+            !has(object.resource.data.settings.ipConfiguration.ipv4Enabled) ||
+            object.resource.data.settings.ipConfiguration.ipv4Enabled == false
+          message: "Cloud SQL instances must not have public IP enabled - use private connectivity instead"

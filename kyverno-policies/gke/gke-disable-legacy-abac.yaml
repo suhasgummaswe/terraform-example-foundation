@@ -1,0 +1,27 @@
+apiVersion: kyverno.io/v1
+kind: ValidatingPolicy
+metadata:
+  name: gke-disable-legacy-abac
+  annotations:
+    policies.kyverno.io/title: Disable Legacy ABAC Authorization on GKE Clusters
+    policies.kyverno.io/category: GKE Security
+    policies.kyverno.io/severity: high
+    policies.kyverno.io/description: |
+      Ensures Legacy Authorization (ABAC) is disabled on GKE clusters for security.
+      Legacy ABAC should be replaced with RBAC for better security and granular
+      access control as per CIS benchmarks and GKE hardening guidelines.
+spec:
+  rules:
+  - name: check-legacy-abac-disabled
+    match:
+      any:
+      - resources:
+          kinds:
+          - gcp/container.googleapis.com/Cluster
+    validate:
+      cel:
+        expressions:
+        - expression: |
+            !has(object.resource.data.legacyAbac.enabled) ||
+            object.resource.data.legacyAbac.enabled == false
+          message: "GKE clusters must have Legacy ABAC authorization disabled - use RBAC instead"

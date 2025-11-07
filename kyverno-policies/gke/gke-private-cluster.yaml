@@ -1,0 +1,27 @@
+apiVersion: kyverno.io/v1
+kind: ValidatingPolicy
+metadata:
+  name: gke-private-cluster
+  annotations:
+    policies.kyverno.io/title: Require Private GKE Clusters
+    policies.kyverno.io/category: GKE Security
+    policies.kyverno.io/severity: high
+    policies.kyverno.io/description: |
+      Ensures all GKE clusters are configured as private clusters for enhanced security.
+      Private clusters isolate nodes from the public internet and improve security posture.
+      Based on GKE hardening guidelines.
+spec:
+  rules:
+  - name: check-private-cluster-config
+    match:
+      any:
+      - resources:
+          kinds:
+          - gcp/container.googleapis.com/Cluster
+    validate:
+      cel:
+        expressions:
+        - expression: |
+            has(object.resource.data.privateClusterConfig) && 
+            object.resource.data.privateClusterConfig != {}
+          message: "GKE Cluster must be configured as a private cluster with privateClusterConfig settings"

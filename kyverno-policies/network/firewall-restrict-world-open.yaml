@@ -1,0 +1,29 @@
+apiVersion: kyverno.io/v1
+kind: ValidatingPolicy
+metadata:
+  name: firewall-restrict-world-open
+  annotations:
+    policies.kyverno.io/title: Restrict Ingress Access from Internet
+    policies.kyverno.io/category: Network Security
+    policies.kyverno.io/severity: high
+    policies.kyverno.io/description: |
+      Prevents firewall rules that allow ingress traffic from the internet (0.0.0.0/0).
+      Internet-facing services should be carefully controlled and restricted to specific
+      IP ranges for security.
+spec:
+  rules:
+  - name: deny-ingress-world-open
+    match:
+      any:
+      - resources:
+          kinds:
+          - gcp/compute.googleapis.com/Firewall
+    validate:
+      cel:
+        expressions:
+        - expression: |
+            !(object.resource.data.direction == 'INGRESS' &&
+              !has(object.resource.data.disabled) &&
+              has(object.resource.data.allowed) &&
+              object.resource.data.sourceRanges.exists(range, range == '0.0.0.0/0'))
+          message: "Firewall rules must not allow ingress traffic from the internet (0.0.0.0/0) - restrict to specific IP ranges"
