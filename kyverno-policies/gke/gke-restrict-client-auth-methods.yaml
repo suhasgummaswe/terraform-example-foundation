@@ -1,0 +1,40 @@
+apiVersion: kyverno.io/v1
+kind: ValidatingPolicy
+metadata:
+  name: gke-restrict-client-auth-methods
+  annotations:
+    policies.kyverno.io/title: Restrict Client Authentication Methods for GKE Clusters
+    policies.kyverno.io/category: GKE Security
+    policies.kyverno.io/severity: high
+    policies.kyverno.io/description: |
+      Ensures client certificate and password authentication methods are disabled for GKE clusters.
+      These legacy authentication methods should be disabled in favor of more secure alternatives
+      as per CIS benchmarks and GKE hardening guidelines.
+spec:
+  rules:
+  - name: check-client-cert-disabled
+    match:
+      any:
+      - resources:
+          kinds:
+          - gcp/container.googleapis.com/Cluster
+    validate:
+      cel:
+        expressions:
+        - expression: |
+            !has(object.resource.data.masterAuth.clientCertificateConfig.issueClientCertificate) ||
+            object.resource.data.masterAuth.clientCertificateConfig.issueClientCertificate == false
+          message: "GKE clusters must have client certificate authentication disabled"
+  - name: check-static-password-disabled
+    match:
+      any:
+      - resources:
+          kinds:
+          - gcp/container.googleapis.com/Cluster
+    validate:
+      cel:
+        expressions:
+        - expression: |
+            !has(object.resource.data.masterAuth.username) ||
+            object.resource.data.masterAuth.username == ''
+          message: "GKE clusters must have static password authentication disabled (no username set)"

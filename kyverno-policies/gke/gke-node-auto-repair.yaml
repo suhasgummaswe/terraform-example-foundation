@@ -1,0 +1,30 @@
+apiVersion: kyverno.io/v1
+kind: ValidatingPolicy
+metadata:
+  name: gke-node-auto-repair
+  annotations:
+    policies.kyverno.io/title: Enable Auto Repair for GKE Node Pools
+    policies.kyverno.io/category: GKE Security
+    policies.kyverno.io/severity: high
+    policies.kyverno.io/description: |
+      Ensures automatic node repair is enabled on all GKE node pools for reliability.
+      Auto repair helps maintain cluster health by automatically repairing unhealthy
+      nodes as per CIS benchmarks and best practices.
+spec:
+  rules:
+  - name: check-auto-repair-enabled
+    match:
+      any:
+      - resources:
+          kinds:
+          - gcp/container.googleapis.com/Cluster
+    validate:
+      cel:
+        expressions:
+        - expression: |
+            !has(object.resource.data.nodePools) ||
+            object.resource.data.nodePools.all(nodePool,
+              has(nodePool.management.autoRepair) &&
+              nodePool.management.autoRepair == true
+            )
+          message: "All GKE node pools must have auto repair enabled for cluster reliability"

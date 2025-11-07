@@ -1,0 +1,28 @@
+apiVersion: kyverno.io/v1
+kind: ValidatingPolicy
+metadata:
+  name: gke-enable-alias-ip-ranges
+  annotations:
+    policies.kyverno.io/title: Enable Alias IP Ranges for GKE Clusters
+    policies.kyverno.io/category: GKE Security
+    policies.kyverno.io/severity: high
+    policies.kyverno.io/description: |
+      Ensures GKE clusters are created with Alias IP ranges enabled for better networking.
+      Alias IP ranges provide native VPC networking and are recommended for security and
+      performance benefits as per CIS benchmarks.
+spec:
+  rules:
+  - name: check-alias-ip-ranges-enabled
+    match:
+      any:
+      - resources:
+          kinds:
+          - gcp/container.googleapis.com/Cluster
+    validate:
+      cel:
+        expressions:
+        - expression: |
+            has(object.resource.data.ipAllocationPolicy) &&
+            has(object.resource.data.ipAllocationPolicy.useIpAliases) &&
+            object.resource.data.ipAllocationPolicy.useIpAliases == true
+          message: "GKE clusters must have Alias IP ranges enabled via ipAllocationPolicy.useIpAliases"

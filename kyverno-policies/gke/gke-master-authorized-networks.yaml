@@ -1,0 +1,34 @@
+apiVersion: kyverno.io/v1
+kind: ValidatingPolicy
+metadata:
+  name: gke-master-authorized-networks
+  annotations:
+    policies.kyverno.io/title: Enable Master Authorized Networks for GKE Clusters
+    policies.kyverno.io/category: GKE Security
+    policies.kyverno.io/severity: high
+    policies.kyverno.io/description: |
+      Ensures GKE clusters have Master Authorized Networks enabled to restrict access
+      to the Kubernetes API server. This limits which IP ranges can access the cluster
+      master as per CIS benchmarks and GKE hardening guidelines.
+spec:
+  rules:
+  - name: check-master-authorized-networks-enabled
+    match:
+      any:
+      - resources:
+          kinds:
+          - gcp/container.googleapis.com/Cluster
+    validate:
+      cel:
+        expressions:
+        - expression: |
+            has(object.resource.data.masterAuthorizedNetworksConfig) &&
+            has(object.resource.data.masterAuthorizedNetworksConfig.enabled) &&
+            object.resource.data.masterAuthorizedNetworksConfig.enabled == true
+          message: "GKE clusters must have Master Authorized Networks enabled to restrict API server access"
+        - expression: |
+            !has(object.resource.data.masterAuthorizedNetworksConfig.cidrBlocks) ||
+            object.resource.data.masterAuthorizedNetworksConfig.cidrBlocks.all(block,
+              has(block.cidrBlock) && block.cidrBlock != '0.0.0.0/0'
+            )
+          message: "GKE Master Authorized Networks must not allow unrestricted access (0.0.0.0/0)"

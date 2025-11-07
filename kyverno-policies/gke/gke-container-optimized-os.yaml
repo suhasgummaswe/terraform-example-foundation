@@ -1,0 +1,30 @@
+apiVersion: kyverno.io/v1
+kind: ValidatingPolicy
+metadata:
+  name: gke-container-optimized-os
+  annotations:
+    policies.kyverno.io/title: Require Container-Optimized OS for GKE Nodes
+    policies.kyverno.io/category: GKE Security
+    policies.kyverno.io/severity: high
+    policies.kyverno.io/description: |
+      Ensures all GKE node pools use Container-Optimized OS (COS) for enhanced security.
+      Container-Optimized OS provides better security and is optimized for running containers.
+      Supports both COS and COS_CONTAINERD image types.
+spec:
+  rules:
+  - name: check-container-optimized-os
+    match:
+      any:
+      - resources:
+          kinds:
+          - gcp/container.googleapis.com/Cluster
+    validate:
+      cel:
+        expressions:
+        - expression: |
+            !has(object.resource.data.nodePools) ||
+            object.resource.data.nodePools.all(nodePool,
+              has(nodePool.config.imageType) &&
+              (nodePool.config.imageType == 'COS' || nodePool.config.imageType == 'COS_CONTAINERD')
+            )
+          message: "All GKE node pools must use Container-Optimized OS (COS or COS_CONTAINERD) image type"

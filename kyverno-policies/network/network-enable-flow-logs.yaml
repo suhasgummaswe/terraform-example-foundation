@@ -1,0 +1,32 @@
+apiVersion: kyverno.io/v1
+kind: ValidatingPolicy
+metadata:
+  name: network-enable-flow-logs
+  annotations:
+    policies.kyverno.io/title: Enable VPC Flow Logs for Subnetworks
+    policies.kyverno.io/category: Network Security
+    policies.kyverno.io/severity: high
+    policies.kyverno.io/description: |
+      Ensures VPC Flow logs are enabled for every subnet in VPC Network for security
+      monitoring and network troubleshooting. Flow logs help with security analysis,
+      network monitoring, and forensics as per CIS benchmarks.
+spec:
+  rules:
+  - name: check-flow-logs-enabled
+    match:
+      any:
+      - resources:
+          kinds:
+          - gcp/compute.googleapis.com/Subnetwork
+    validate:
+      cel:
+        expressions:
+        - expression: |
+            (has(object.resource.data.purpose) && 
+             (object.resource.data.purpose == 'REGIONAL_MANAGED_PROXY' || 
+              object.resource.data.purpose == 'INTERNAL_HTTPS_LOAD_BALANCER')) ||
+            (has(object.resource.data.logConfig.enable) && 
+             object.resource.data.logConfig.enable == true) ||
+            (has(object.resource.data.enableFlowLogs) && 
+             object.resource.data.enableFlowLogs == true)
+          message: "VPC subnetworks must have flow logs enabled for security monitoring (except for proxy and load balancer subnets)"

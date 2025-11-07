@@ -1,0 +1,29 @@
+apiVersion: kyverno.io/v1
+kind: ValidatingPolicy
+metadata:
+  name: storage-bucket-policy-only
+  annotations:
+    policies.kyverno.io/title: Require Bucket Policy Only for Cloud Storage Buckets
+    policies.kyverno.io/category: Storage Security
+    policies.kyverno.io/severity: high
+    policies.kyverno.io/description: |
+      Ensures Cloud Storage buckets have Bucket Policy Only (or Uniform Bucket Level Access) enabled.
+      This feature uniformly controls access to Cloud Storage resources and disables ACLs,
+      improving security by relying solely on IAM policies as per CIS benchmarks.
+spec:
+  rules:
+  - name: check-bucket-policy-only-enabled
+    match:
+      any:
+      - resources:
+          kinds:
+          - gcp/storage.googleapis.com/Bucket
+    validate:
+      cel:
+        expressions:
+        - expression: |
+            (has(object.resource.data.iamConfiguration.bucketPolicyOnly.enabled) &&
+             object.resource.data.iamConfiguration.bucketPolicyOnly.enabled == true) ||
+            (has(object.resource.data.iamConfiguration.uniformBucketLevelAccess.enabled) &&
+             object.resource.data.iamConfiguration.uniformBucketLevelAccess.enabled == true)
+          message: "Cloud Storage buckets must have Bucket Policy Only or Uniform Bucket Level Access enabled"

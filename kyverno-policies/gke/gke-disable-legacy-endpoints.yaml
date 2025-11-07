@@ -1,0 +1,31 @@
+apiVersion: kyverno.io/v1
+kind: ValidatingPolicy
+metadata:
+  name: gke-disable-legacy-endpoints
+  annotations:
+    policies.kyverno.io/title: Disable Legacy Metadata Endpoints on GKE Nodes
+    policies.kyverno.io/category: GKE Security
+    policies.kyverno.io/severity: high
+    policies.kyverno.io/description: |
+      Ensures legacy metadata endpoints are disabled on GKE node pools for security.
+      Legacy endpoints can expose sensitive metadata and should be disabled to protect
+      node metadata as per GKE hardening guidelines. Disabled by default since GKE 1.12+.
+spec:
+  rules:
+  - name: check-legacy-endpoints-disabled
+    match:
+      any:
+      - resources:
+          kinds:
+          - gcp/container.googleapis.com/Cluster
+    validate:
+      cel:
+        expressions:
+        - expression: |
+            !has(object.resource.data.nodePools) ||
+            object.resource.data.nodePools.all(nodePool,
+              !has(nodePool.config.metadata) ||
+              !has(nodePool.config.metadata['disable-legacy-endpoints']) ||
+              nodePool.config.metadata['disable-legacy-endpoints'] == 'true'
+            )
+          message: "GKE node pools must have legacy metadata endpoints disabled for security"

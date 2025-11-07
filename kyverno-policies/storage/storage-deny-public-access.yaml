@@ -1,0 +1,31 @@
+apiVersion: kyverno.io/v1
+kind: ValidatingPolicy
+metadata:
+  name: storage-deny-public-access
+  annotations:
+    policies.kyverno.io/title: Deny Public Access to Cloud Storage Buckets
+    policies.kyverno.io/category: Storage Security
+    policies.kyverno.io/severity: high
+    policies.kyverno.io/description: |
+      Prevents Cloud Storage buckets from being publicly accessible via IAM bindings.
+      Buckets should not grant access to allUsers or allAuthenticatedUsers to prevent
+      accidental data exposure as per security best practices.
+spec:
+  rules:
+  - name: check-no-public-storage-access
+    match:
+      any:
+      - resources:
+          kinds:
+          - gcp/storage.googleapis.com/Bucket
+    validate:
+      cel:
+        expressions:
+        - expression: |
+            !has(object.iam_policy.bindings) ||
+            object.iam_policy.bindings.all(binding,
+              binding.members.all(member,
+                member != 'allUsers' && member != 'allAuthenticatedUsers'
+              )
+            )
+          message: "Cloud Storage buckets must not be publicly accessible (no allUsers or allAuthenticatedUsers in IAM bindings)"

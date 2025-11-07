@@ -1,0 +1,53 @@
+apiVersion: kyverno.io/v1
+kind: ValidatingPolicy
+metadata:
+  name: gke-restrict-pod-traffic
+  annotations:
+    policies.kyverno.io/title: Require Network Policy for GKE Pod Traffic Restriction
+    policies.kyverno.io/category: GKE Security
+    policies.kyverno.io/severity: high
+    policies.kyverno.io/description: |
+      Ensures GKE clusters have Network Policy enabled to restrict traffic among pods.
+      Network policies provide micro-segmentation and are essential for security
+      as per GKE hardening guidelines.
+spec:
+  rules:
+  - name: check-network-policy-config-enabled
+    match:
+      any:
+      - resources:
+          kinds:
+          - gcp/container.googleapis.com/Cluster
+    validate:
+      cel:
+        expressions:
+        - expression: |
+            !has(object.resource.data.addonsConfig.networkPolicyConfig.disabled) ||
+            object.resource.data.addonsConfig.networkPolicyConfig.disabled == false
+          message: "GKE clusters must have Network Policy config enabled in addonsConfig"
+  - name: check-network-policy-enabled
+    match:
+      any:
+      - resources:
+          kinds:
+          - gcp/container.googleapis.com/Cluster
+    validate:
+      cel:
+        expressions:
+        - expression: |
+            has(object.resource.data.networkPolicy.enabled) &&
+            object.resource.data.networkPolicy.enabled == true
+          message: "GKE clusters must have Network Policy enabled to restrict pod traffic"
+  - name: check-pod-security-policy-enabled
+    match:
+      any:
+      - resources:
+          kinds:
+          - gcp/container.googleapis.com/Cluster
+    validate:
+      cel:
+        expressions:
+        - expression: |
+            has(object.resource.data.podSecurityPolicyConfig.enabled) &&
+            object.resource.data.podSecurityPolicyConfig.enabled == true
+          message: "GKE clusters must have Pod Security Policy enabled for comprehensive pod traffic control"
